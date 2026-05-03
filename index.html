@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nomad24 - Dark Mode Trip Dashboard</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Dark Mode Palette */
+            --bg-color: #0f1113;
+            --text-main: #e8e9eb;
+            --text-muted: #9ba1a6;
+            --accent: #6c5ce7;
+            --clay-surface: #1a1d21;
+            
+            /* Dark Claymorphism Shadows */
+            --clay-shadow-outer: 10px 10px 20px #08090a, -10px -10px 20px #24282e;
+            --clay-shadow-inner: inset 4px 4px 8px #08090a, inset -4px -4px 8px #24282e;
+            --clay-shadow-button: 6px 6px 12px #08090a, -6px -6px 12px #24282e;
+            
+            --priority-high: #ff5e57;
+            --priority-medium: #ffc048;
+            --priority-low: #0be881;
+            
+            --font-sans: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.5;
+            padding: 24px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        /* Claymorphism Classes */
+        .clay-card {
+            background: var(--clay-surface);
+            border-radius: 32px;
+            box-shadow: var(--clay-shadow-outer);
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .clay-inset {
+            background: #141619;
+            border-radius: 20px;
+            box-shadow: var(--clay-shadow-inner);
+            border: none;
+        }
+
+        .clay-btn {
+            background: var(--clay-surface);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 12px 20px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: var(--clay-shadow-button);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s ease;
+            color: var(--text-main);
+        }
+
+        .clay-btn:active {
+            box-shadow: inset 4px 4px 8px #08090a, inset -4px -4px 8px #24282e;
+            transform: scale(0.96);
+        }
+
+        .clay-btn-primary {
+            background: var(--accent);
+            color: white;
+            box-shadow: 6px 6px 15px rgba(108, 92, 231, 0.2);
+            border: none;
+        }
+
+        .clay-input {
+            width: 100%;
+            padding: 16px 20px;
+            border: none;
+            border-radius: 20px;
+            background: #141619;
+            box-shadow: var(--clay-shadow-inner);
+            font-family: var(--font-sans);
+            font-size: 16px;
+            outline: none;
+            color: var(--text-main);
+        }
+
+        .clay-input::placeholder {
+            color: #57606f;
+        }
+
+        /* Header */
+        header {
+            text-align: left;
+            margin-bottom: 4px;
+        }
+
+        h1 {
+            font-size: 36px;
+            font-weight: 800;
+            color: var(--accent);
+            letter-spacing: -1px;
+            background: linear-gradient(135deg, #a29bfe, #6c5ce7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tagline {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+            margin-top: -4px;
+        }
+
+        /* Timer Section */
+        #timer-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            position: sticky;
+            top: 10px;
+            z-index: 100;
+            background: rgba(26, 29, 33, 0.95);
+            backdrop-filter: blur(12px);
+        }
+
+        #timer-display {
+            font-family: var(--font-mono);
+            font-size: 48px;
+            font-weight: 700;
+            letter-spacing: -2px;
+            color: #ffffff;
+            text-shadow: 0 0 20px rgba(108, 92, 231, 0.3);
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 8px;
+            background: #08090a;
+            border-radius: 4px;
+            box-shadow: var(--clay-shadow-inner);
+            overflow: hidden;
+        }
+
+        #progress-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #6c5ce7, #a29bfe);
+            border-radius: 4px;
+            transition: width 1s linear;
+        }
+
+        .timer-controls {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+        }
+
+        /* Section Container */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 20px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .section-content {
+            margin-top: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow: hidden;
+            transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+        }
+
+        .section-collapsed .section-content {
+            max-height: 0;
+            margin-top: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .chevron {
+            transition: transform 0.3s ease;
+            color: var(--text-muted);
+        }
+
+        .section-collapsed .chevron {
+            transform: rotate(-90deg);
+        }
+
+        /* Itinerary Builder */
+        #itinerary-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .itinerary-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            background: #212429;
+            border-radius: 20px;
+            box-shadow: 5px 5px 15px rgba(0, 0, 0, 0.3);
+            cursor: grab;
+            transition: transform 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .itinerary-item:active {
+            cursor: grabbing;
+        }
+
+        .itinerary-item.dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+
+        .item-priority {
+            width: 6px;
+            height: 32px;
+            border-radius: 3px;
+        }
+
+        .priority-high { background: var(--priority-high); box-shadow: 0 0 10px rgba(255, 94, 87, 0.3); }
+        .priority-medium { background: var(--priority-medium); box-shadow: 0 0 10px rgba(255, 192, 72, 0.3); }
+        .priority-low { background: var(--priority-low); box-shadow: 0 0 10px rgba(11, 232, 129, 0.3); }
+
+        .item-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .item-title {
+            font-weight: 600;
+            font-size: 17px;
+            color: #f1f2f6;
+        }
+
+        .strikethrough {
+            opacity: 0.4;
+        }
+        
+        .strikethrough .item-title {
+            text-decoration: line-through;
+        }
+
+        /* Expense Tracker */
+        .expense-summary {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            border-radius: 24px;
+            background: linear-gradient(135deg, #6c5ce7, #4834d4);
+            color: white;
+            box-shadow: 8px 8px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .expense-total-label {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.8;
+        }
+
+        .expense-total-value {
+            font-size: 28px;
+            font-weight: 800;
+            font-family: var(--font-mono);
+        }
+
+        .expense-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 20px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 12px;
+            margin-bottom: 8px;
+        }
+
+        .expense-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .expense-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .expense-name {
+            font-weight: 600;
+            color: #f1f2f6;
+        }
+
+        .expense-cat-tag {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        /* Checkbox styling */
+        input[type="checkbox"] {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            appearance: none;
+            background: #08090a;
+            box-shadow: var(--clay-shadow-inner);
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        input[type="checkbox"]:checked {
+            background: var(--accent);
+        }
+
+        input[type="checkbox"]:checked::after {
+            content: '✓';
+            position: absolute;
+            color: white;
+            font-size: 14px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Forms */
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        select.clay-input {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%239ba1a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            background-size: 16px;
+        }
+
+        /* Summary View */
+        #summary-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 17, 19, 0.9);
+            backdrop-filter: blur(12px);
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+        }
+
+        .summary-card {
+            max-width: 480px;
+            width: 100%;
+            text-align: center;
+            background: #1a1d21;
+        }
+
+        .breakdown-list {
+            text-align: left;
+            margin: 24px 0;
+        }
+
+        .breakdown-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+        }
+
+        /* Footer */
+        footer {
+            margin-top: 12px;
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            padding-bottom: 48px;
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            body { padding: 16px; }
+            #timer-display { font-size: 40px; }
+            .clay-card { padding: 20px; }
+            .section-title { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <header style="display: flex; justify-content: space-between; align-items: flex-start;">
+        <div>
+            <h1>Penny Tracker</h1>
+            <p class="tagline">Plan fast. Spend smart. Move freely.</p>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: flex-start;">
+            <div class="clay-card" style="padding: 12px 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 120px; border-radius: 20px; background: #1a1d21; box-shadow: var(--clay-shadow-inner); border: 1px solid rgba(255, 255, 255, 0.1);">
+                <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px;">Stay Days</span>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                    <input type="number" id="stay-days-input" class="clay-input" placeholder="1" min="0" style="padding: 0; font-size: 18px; width: 60px; box-shadow: none; background: transparent; text-align: right; font-family: var(--font-mono); font-weight: 800; border: none; height: auto; color: #ffffff; outline: none;" title="Enter duration in days">
+                    <span style="font-family: var(--font-sans); font-weight: 600; font-size: 12px; color: var(--text-muted);">Days</span>
+                </div>
+            </div>
+            <div class="clay-card" style="padding: 12px 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 140px; border-radius: 20px; background: #1a1d21; box-shadow: var(--clay-shadow-inner); border: 1px solid rgba(255, 255, 255, 0.1);">
+                <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px;">Trip Budget</span>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                    <span style="font-family: var(--font-mono); font-weight: 700; color: var(--accent);">$</span>
+                    <input type="number" id="budget-input" class="clay-input" placeholder="0.0" inputmode="integer" style="padding: 0; font-size: 18px; width: 90px; box-shadow: none; background: transparent; text-align: right; font-family: var(--font-mono); font-weight: 800; border: none; height: auto; color: #ffffff; outline: none;" title="Set your total trip budget">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Location Section -->
+    <section id="location-section" class="clay-card">
+        <div class="section-header" onclick="toggleSection('location-section')">
+            <div class="section-title">
+                <i data-lucide="globe"></i> Trip Location
+            </div>
+            <i data-lucide="chevron-down" class="chevron"></i>
+        </div>
+        <div class="section-content">
+            <div class="form-row">
+                <div style="flex: 1;">
+                    <label style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; display: block;">Country</label>
+                    <input type="text" id="location-country" class="clay-input" placeholder="e.g. Italy" autocomplete="off">
+                   
+                </div>
+                <div style="flex: 1;">
+                    <label style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; display: block;">City</label>
+                    <input type="text" id="location-city" class="clay-input" placeholder="e.g. Rome">
+                    
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Timer Section -->
+    <div id="timer-card" class="clay-card">
+        <div id="timer-display">24:00:00</div>
+        <div class="progress-container">
+            <div id="progress-bar"></div>
+        </div>
+        <div class="timer-controls">
+            <button id="start-timer-btn" class="clay-btn clay-btn-primary" style="flex: 1;">
+                <i data-lucide="play"></i> Start Trip
+            </button>
+        </div>
+    </div>
+
+    <!-- Itinerary Builder (Simplified) -->
+    <section id="itinerary-section" class="clay-card">
+        <div class="section-header" onclick="toggleSection('itinerary-section')">
+            <div class="section-title">
+                <i data-lucide="map"></i> Itinerary Builder
+            </div>
+            <i data-lucide="chevron-down" class="chevron"></i>
+        </div>
+        <div class="section-content">
+            <div id="itinerary-form" class="clay-inset" style="padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+                <input type="text" id="itinerary-title" class="clay-input" placeholder="What's the plan?">
+                <div class="form-row">
+                    <select id="itinerary-priority" class="clay-input" style="flex: 1;">
+                        <option value="low">Low Priority</option>
+                        <option value="medium" selected>Medium Priority</option>
+                        <option value="high">High Priority</option>
+                    </select>
+                    <button onclick="addItineraryItem()" class="clay-btn clay-btn-primary" style="flex: 1;">
+                        <i data-lucide="plus"></i> Add task
+                    </button>
+                </div>
+            </div>
+            <div id="itinerary-list">
+                <!-- Items injected here -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Expense Tracker -->
+    <section id="expense-section" class="clay-card">
+        <div class="section-header" onclick="toggleSection('expense-section')">
+            <div class="section-title">
+                <i data-lucide="wallet"></i> Expense Tracker
+            </div>
+            <i data-lucide="chevron-down" class="chevron"></i>
+        </div>
+        <div class="section-content">
+        <div class="expense-summary">
+            <div class="expense-info">
+                <span class="expense-total-label">Spent so far</span>
+                <span id="expense-total-display" class="expense-total-value">0.00</span>
+            </div>
+            <div class="expense-info" style="text-align: right;">
+                <span class="expense-total-label">Remaining</span>
+                <span id="budget-remaining-display" class="expense-total-value" style="color: #ffffff;">0.00</span>
+            </div>
+        </div>
+            
+            <div id="expense-form" class="clay-inset" style="padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+                <input type="text" id="expense-name" class="clay-input" placeholder="Description (e.g. Ramen)">
+                <div class="form-row">
+                    <input type="number" id="expense-amount" class="clay-input" placeholder="Amount" step="0.01">
+                    <select id="expense-category" class="clay-input">
+                        <option value="Food">Food</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Stay">Stay</option>
+                        <option value="Activities">Activities</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <button onclick="addExpense()" class="clay-btn clay-btn-primary">
+                    <i data-lucide="plus"></i> Log Expense
+                </button>
+            </div>
+
+            <div id="expense-list" style="max-height: 400px; overflow-y: auto;">
+                <!-- Expenses injected here -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Notes Section -->
+    <section id="notes-section" class="clay-card">
+        <div class="section-header" onclick="toggleSection('notes-section')">
+            <div class="section-title">
+                <i data-lucide="sticky-note"></i> Quick Notes
+            </div>
+            <i data-lucide="chevron-down" class="chevron"></i>
+        </div>
+        <div class="section-content">
+            <textarea id="notes-area" class="clay-input" rows="6" placeholder="Spontaneous thoughts, door codes, or hidden gems..." style="resize: vertical; min-height: 120px;"></textarea>
+        </div>
+    </section>
+
+    <!-- Footer Controls -->
+    <footer style="margin-top: auto; padding-top: 40px; display: flex; gap: 12px;">
+        <button id="export-btn" class="clay-btn" style="flex: 1; border: 1px solid rgba(255,255,255,0.05);">
+            <i data-lucide="download"></i> Export Journal
+        </button>
+        <button id="factory-reset-btn" class="clay-btn" style="flex: 1; background: rgba(255, 71, 87, 0.1); color: var(--priority-high); border: 1px solid rgba(255, 71, 87, 0.2);">
+            <i data-lucide="trash-2"></i> Wipe All Data
+        </button>
+    </footer>
+</div>
+
+<!-- Summary Overlay -->
+<div id="summary-overlay">
+    <div class="summary-card clay-card">
+        <h2 style="color: var(--accent); margin-bottom: 8px; font-size: 28px;">Trip Complete!</h2>
+        <p id="summary-tagline" class="tagline">Here's your trip summary</p>
+        
+        <div class="breakdown-list">
+            <div class="breakdown-row" style="border-bottom: 2px solid var(--accent); font-weight: 700; font-size: 18px; padding-bottom: 16px;">
+                <span>Total Expenditure</span>
+                <span id="final-total">0.00</span>
+            </div>
+            <div id="category-breakdown">
+                <!-- Breakdown rows injected here -->
+            </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+            <button onclick="archiveTrip()" class="clay-btn clay-btn-primary" style="width: 100%; border-radius: 20px; font-size: 18px;">
+                <i data-lucide="archive"></i> Archive & New Trip
+            </button>
+            <button onclick="closeSummary()" class="clay-btn" style="width: 100%; border-radius: 20px; font-size: 16px; border: 1px solid rgba(255,255,255,0.1);">
+                View Dashboard
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- STATE MANAGEMENT ---
+    let timerInterval = null;
+    let state = {
+        itinerary: [],
+        expenses: [],
+        notes: "",
+        location: {
+            country: "",
+            city: ""
+        },
+        history: [],
+        currency: "USD",
+        budget: 0,
+        stayDays: 1,
+        timerStart: null,
+        timerDuration: 24 * 60 * 60 * 1000 // default 24 hours
+    };
+
+    // --- INITIALIZATION ---
+    function init() {
+        console.log("Initializing Nomad24...");
+        loadState();
+        
+        // Ensure Lucide icons are created
+        lucide.createIcons();
+
+        // UI Element Safety Checks and Event Listeners
+        const notesArea = document.getElementById('notes-area');
+        if (notesArea) {
+            notesArea.value = state.notes || "";
+            notesArea.addEventListener('input', (e) => {
+                state.notes = e.target.value;
+                saveState();
+            });
+        }
+
+        const budgetInput = document.getElementById('budget-input');
+        if (budgetInput) {
+            budgetInput.value = state.budget === 0 ? "" : state.budget;
+            budgetInput.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state.budget = isNaN(val) ? 0 : val;
+                saveState();
+                renderExpenses();
+            });
+        }
+
+        const stayDaysInput = document.getElementById('stay-days-input');
+        if (stayDaysInput) {
+            stayDaysInput.value = state.stayDays || 1;
+            stayDaysInput.addEventListener('input', (e) => {
+                let val = parseInt(e.target.value);
+                if (isNaN(val) || val < 1) val = 1;
+                
+                // If duration changes, reset the timer start so it doesn't "resume" from a previous state
+                if (state.stayDays !== val) {
+                    state.stayDays = val;
+                    state.timerDuration = val * 24 * 60 * 60 * 1000;
+                    state.timerStart = null; // Reset start time for a fresh beginning
+                    saveState();
+                    resetTimerUI(); // Reflect the new total time in the display immediately
+                }
+            });
+        }
+        
+        const locCountry = document.getElementById('location-country');
+        const locCity = document.getElementById('location-city');
+        if (locCountry && locCity) {
+            locCountry.value = state.location?.country || "";
+            locCity.value = state.location?.city || "";
+
+            locCountry.addEventListener('input', (e) => {
+                if (!state.location) state.location = { country: "", city: "" };
+                state.location.country = e.target.value;
+                saveState();
+            });
+
+            locCity.addEventListener('input', (e) => {
+                if (!state.location) state.location = { country: "", city: "" };
+                state.location.city = e.target.value;
+                saveState();
+            });
+        }
+        
+        const startBtn = document.getElementById('start-timer-btn');
+        if (startBtn) {
+            startBtn.onclick = () => {
+                if (!state.timerStart) {
+                    state.timerStart = Date.now();
+                    saveState();
+                    startTimer();
+                }
+            };
+        }
+
+        const resetBtn = document.getElementById('reset-timer-btn');
+        if (resetBtn) {
+            resetBtn.onclick = () => {
+                const hours = (state.stayDays || 1) * 24;
+                if (confirm(`Reset the ${hours}-hour journey? This will restart your countdown.`)) {
+                    state.timerStart = null;
+                    saveState();
+                    resetTimerUI();
+                    closeSummary();
+                }
+            };
+        }
+
+        const factoryResetBtn = document.getElementById('factory-reset-btn');
+        if (factoryResetBtn) {
+            factoryResetBtn.onclick = clearAllData;
+        }
+
+        const exportBtn = document.getElementById('export-btn');
+        if (exportBtn) {
+            exportBtn.onclick = exportData;
+        }
+
+        renderItinerary();
+        renderExpenses();
+        
+        if (state.timerStart) {
+            startTimer();
+        }
+    }
+
+    function resetTimerUI() {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        
+        // Reset Display
+        const hours = (state.stayDays || 1) * 24;
+        document.getElementById('timer-display').innerText = `${String(hours).padStart(2, '0')}:00:00`;
+        document.getElementById('progress-bar').style.width = "0%";
+        
+        // Reset Button
+        const startBtn = document.getElementById('start-timer-btn');
+        if (startBtn) {
+            startBtn.disabled = false;
+            startBtn.classList.remove('clay-btn-disabled');
+            startBtn.classList.add('clay-btn-primary');
+            startBtn.style.opacity = "1";
+            startBtn.innerHTML = `<i data-lucide="play"></i> Start Trip`;
+            lucide.createIcons();
+        }
+    }
+
+    // --- STORAGE ---
+    function saveState() {
+        localStorage.setItem('nomad24_state_v2', JSON.stringify(state));
+    }
+
+    function loadState() {
+        const saved = localStorage.getItem('nomad24_state_v2');
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                state = { ...state, ...parsed };
+            } catch (e) {
+                console.error("Failed to parse state", e);
+            }
+        }
+    }
+
+    async function clearAllData() {
+        const msg = "This will PERMANENTLY delete ALL your trip data, history, itinerary, and expenses. There is no undo.\n\nWould you like to download a PDF backup first?";
+        const choice = confirm(msg);
+        
+        if (choice === true) {
+            // User wants to save first
+            await exportData();
+            // Wait for download to start
+            await new Promise(r => setTimeout(r, 1000));
+        } else {
+            // User cancelled or chose not to save? 
+            // In standard confirm, "Cancel" means false.
+            // But if they clicked "Cancel", they might want to abort entirely.
+            // I'll use a more refined flow.
+            const finalConfirm = confirm("Are you ABSOLUTELY sure you want to WIPE EVERYTHING? All your adventures will be gone.");
+            if (!finalConfirm) return;
+        }
+
+        // Execute Nuclear Wipe
+        console.log("Nuking all data...");
+        localStorage.clear();
+        sessionStorage.clear();
+        
+        // Final visual feedback before reload
+        document.body.style.opacity = "0.5";
+        document.body.style.filter = "grayscale(1)";
+        
+        setTimeout(() => {
+            window.location.reload();
+        }, 300);
+    }
+
+    // --- UI HELPERS ---
+    function toggleSection(id) {
+        const el = document.getElementById(id);
+        el.classList.toggle('section-collapsed');
+    }
+
+    // --- ITINERARY LOGIC ---
+    function addItineraryItem() {
+        const titleInput = document.getElementById('itinerary-title');
+        const priorityInput = document.getElementById('itinerary-priority');
+
+        if (!titleInput.value.trim()) return;
+
+        const item = {
+            id: Date.now().toString(),
+            title: titleInput.value,
+            priority: priorityInput.value,
+            completed: false
+        };
+
+        state.itinerary.push(item);
+        titleInput.value = "";
+        saveState();
+        renderItinerary();
+    }
+
+    function renderItinerary() {
+        const list = document.getElementById('itinerary-list');
+        list.innerHTML = "";
+
+        state.itinerary.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = `itinerary-item ${item.completed ? 'strikethrough' : ''}`;
+            div.draggable = true;
+            div.dataset.index = index;
+            
+            div.innerHTML = `
+                <div class="item-priority priority-${item.priority}"></div>
+                <input type="checkbox" ${item.completed ? 'checked' : ''} onchange="toggleItem('${item.id}')">
+                <div class="item-content">
+                    <span class="item-title">${item.title}</span>
+                </div>
+                <button onclick="deleteItem('${item.id}')" style="background:none; border:none; cursor:pointer; color:#747d8c; padding: 4px;">
+                    <i data-lucide="trash-2" style="width: 18px;"></i>
+                </button>
+            `;
+            
+            // Drag and Drop Events
+            div.addEventListener('dragstart', handleDragStart);
+            div.addEventListener('dragover', handleDragOver);
+            div.addEventListener('drop', handleDrop);
+            div.addEventListener('dragend', handleDragEnd);
+
+            list.appendChild(div);
+        });
+        lucide.createIcons();
+    }
+
+    function toggleItem(id) {
+        const item = state.itinerary.find(i => i.id === id);
+        if (item) item.completed = !item.completed;
+        saveState();
+        renderItinerary();
+    }
+
+    function deleteItem(id) {
+        state.itinerary = state.itinerary.filter(i => i.id !== id);
+        saveState();
+        renderItinerary();
+    }
+
+    let dragSourceIndex = null;
+    function handleDragStart(e) {
+        dragSourceIndex = this.dataset.index;
+        this.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+    }
+    function handleDragOver(e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        return false;
+    }
+    function handleDrop(e) {
+        e.stopPropagation();
+        const targetIndex = this.dataset.index;
+        if (dragSourceIndex !== targetIndex) {
+            const temp = state.itinerary[dragSourceIndex];
+            state.itinerary.splice(dragSourceIndex, 1);
+            state.itinerary.splice(targetIndex, 0, temp);
+            saveState();
+            renderItinerary();
+        }
+        return false;
+    }
+    function handleDragEnd() { this.classList.remove('dragging'); }
+
+    // --- EXPENSE LOGIC ---
+    function addExpense() {
+        const nameInput = document.getElementById('expense-name');
+        const amountInput = document.getElementById('expense-amount');
+        const catInput = document.getElementById('expense-category');
+
+        if (!nameInput.value.trim() || !amountInput.value) return;
+
+        const exp = {
+            id: Date.now(),
+            name: nameInput.value,
+            amount: parseFloat(amountInput.value),
+            category: catInput.value
+        };
+
+        state.expenses.push(exp);
+        nameInput.value = "";
+        amountInput.value = "";
+        saveState();
+        renderExpenses();
+    }
+
+    function renderExpenses() {
+        const list = document.getElementById('expense-list');
+        const totalDisplay = document.getElementById('expense-total-display');
+        const remainingDisplay = document.getElementById('budget-remaining-display');
+        list.innerHTML = "";
+
+        let total = 0;
+        state.expenses.forEach(exp => {
+            total += exp.amount;
+            const div = document.createElement('div');
+            div.className = "expense-item";
+            div.innerHTML = `
+                <div class="expense-info">
+                    <span class="expense-name">${exp.name}</span>
+                    <span class="expense-cat-tag">${exp.category}</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <span style="font-family:var(--font-mono); font-weight:700; color: #ffffff;">${exp.amount.toFixed(2)}</span>
+                    <button onclick="deleteExpense(${exp.id})" style="background:none; border:none; cursor:pointer; color:#747d8c;">
+                        <i data-lucide="x" style="width:18px;"></i>
+                    </button>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+
+        totalDisplay.innerText = total.toFixed(2);
+        
+        const remaining = state.budget - total;
+        remainingDisplay.innerText = remaining.toFixed(2);
+        remainingDisplay.style.color = remaining < 0 ? 'var(--priority-high)' : '#ffffff';
+        
+        lucide.createIcons();
+    }
+
+    function deleteExpense(id) {
+        state.expenses = state.expenses.filter(e => e.id !== id);
+        saveState();
+        renderExpenses();
+    }
+
+    // --- TIMER LOGIC ---
+    function startTimer() {
+        const startBtn = document.getElementById('start-timer-btn');
+        startBtn.disabled = true;
+        startBtn.classList.remove('clay-btn-primary');
+        startBtn.style.opacity = "0.7";
+        startBtn.innerHTML = `<i data-lucide="map-pin"></i> Adventure Active`;
+        lucide.createIcons();
+
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(updateTimer, 1000);
+        updateTimer();
+    }
+
+    function updateTimer() {
+        if (!state.timerStart) {
+            resetTimerUI();
+            return;
+        }
+
+        const elapsed = Date.now() - state.timerStart;
+        const remaining = state.timerDuration - elapsed;
+
+        if (remaining <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            document.getElementById('timer-display').innerText = "00:00:00";
+            document.getElementById('progress-bar').style.width = "100%";
+            showSummary();
+            return;
+        }
+
+        const hours = Math.floor(remaining / (1000 * 60 * 60));
+        const minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((remaining % (1000 * 60)) / 1000);
+
+        document.getElementById('timer-display').innerText = 
+            `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+        const progress = (elapsed / state.timerDuration) * 100;
+        document.getElementById('progress-bar').style.width = `${progress}%`;
+    }
+
+    function showSummary() {
+        const overlay = document.getElementById('summary-overlay');
+        const finalTotal = document.getElementById('final-total');
+        const breakdown = document.getElementById('category-breakdown');
+
+        let total = 0;
+        const cats = {};
+        state.expenses.forEach(e => {
+            total += e.amount;
+            cats[e.category] = (cats[e.category] || 0) + e.amount;
+        });
+
+        finalTotal.innerText = `${total.toFixed(2)} ${state.currency}`;
+        breakdown.innerHTML = "";
+
+        const hours = (state.stayDays || 1) * 24;
+        document.getElementById('summary-tagline').innerText = `Here's your ${hours}-hour summary`;
+
+        Object.keys(cats).forEach(cat => {
+            const row = document.createElement('div');
+            row.className = "breakdown-row";
+            row.innerHTML = `<span>${cat}</span> <span style="font-family:var(--font-mono); font-weight:700;">${cats[cat].toFixed(2)}</span>`;
+            breakdown.appendChild(row);
+        });
+
+        overlay.style.display = "flex";
+    }
+
+    function closeSummary() {
+        document.getElementById('summary-overlay').style.display = "none";
+    }
+
+    function archiveTrip() {
+        if (!state.itinerary.length && !state.expenses.length && !state.notes) {
+            alert("Empty trip cannot be archived.");
+            return;
+        }
+
+        const tripSnapshot = {
+            itinerary: [...state.itinerary],
+            expenses: [...state.expenses],
+            notes: state.notes,
+            location: { ...state.location },
+            currency: state.currency,
+            budget: state.budget,
+            stayDays: state.stayDays,
+            timestamp: new Date().toISOString()
+        };
+
+        if (!state.history) state.history = [];
+        state.history.push(tripSnapshot);
+
+        // Clear current trip
+        state.itinerary = [];
+        state.expenses = [];
+        state.notes = "";
+        state.location = { country: "", city: "" };
+        state.timerStart = null;
+        
+        saveState();
+        closeSummary();
+        window.location.reload(); // Refresh to reset UI easily
+    }
+
+    // --- EXPORT ---
+    async function exportData() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        let pageCount = 1;
+
+        const addHeader = (doc) => {
+            doc.setFontSize(10);
+            doc.setTextColor(150);
+            doc.text("Budget tracker", 105, 10, { align: 'center' });
+            doc.setDrawColor(108, 92, 231);
+            doc.line(20, 12, 190, 12);
+        };
+
+        const addFooter = (doc, pageNum) => {
+            doc.setFontSize(8);
+            doc.setTextColor(150);
+            doc.text(`Page ${pageNum}`, 105, 285, { align: 'center' });
+        };
+        
+        // Helper to add a trip to PDF
+        const addTripToPDF = (tripData, isCurrent = false) => {
+            addHeader(doc);
+            
+            const title = isCurrent ? "CURRENT TRIP REPORT" : `PAST TRIP: ${tripData.location?.city || "Unknown"}, ${tripData.location?.country || ""}`;
+            
+            doc.setFontSize(22);
+            doc.setTextColor(108, 92, 231); // --accent color
+            doc.text(title, 20, 25);
+            
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text(`Generated: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`, 20, 32);
+
+            doc.setFontSize(12);
+            doc.setTextColor(33, 33, 33);
+            doc.text(`Location: ${tripData.location?.city || "N/A"}, ${tripData.location?.country || "N/A"}`, 20, 42);
+            doc.text(`Duration: ${tripData.stayDays || 1} Days`, 20, 49);
+            doc.text(`Total Budget: ${tripData.budget || 0} ${tripData.currency || "USD"}`, 20, 56);
+            
+            // Itinerary Table
+            doc.setFontSize(16);
+            doc.setTextColor(108, 92, 231);
+            doc.text("Itinerary", 20, 70);
+            const itineraryRows = (tripData.itinerary || []).map(item => [item.time, item.activity]);
+            doc.autoTable({
+                startY: 75,
+                head: [['Time', 'Activity']],
+                body: itineraryRows.length ? itineraryRows : [['-', 'No activities planned']],
+                theme: 'striped',
+                headStyles: { fillColor: [108, 92, 231] },
+                margin: { left: 20, right: 20 }
+            });
+            
+            // Expenses Table
+            let nextY = doc.lastAutoTable.finalY + 15;
+            doc.setFontSize(16);
+            doc.setTextColor(108, 92, 231);
+            doc.text("Expenses", 20, nextY);
+            const expenseRows = (tripData.expenses || []).map(exp => [exp.description, exp.category, `${exp.amount.toFixed(2)} ${tripData.currency || "USD"}`]);
+            doc.autoTable({
+                startY: nextY + 5,
+                head: [['Description', 'Category', 'Amount']],
+                body: expenseRows.length ? expenseRows : [['-', '-', '0.00']],
+                theme: 'striped',
+                headStyles: { fillColor: [108, 92, 231] },
+                margin: { left: 20, right: 20 }
+            });
+            
+            // Notes
+            nextY = doc.lastAutoTable.finalY + 15;
+            if (nextY > 250) {
+                doc.addPage();
+                nextY = 20;
+                addHeader(doc);
+            }
+            doc.setFontSize(16);
+            doc.setTextColor(108, 92, 231);
+            doc.text("Notes", 20, nextY);
+            doc.setFontSize(10);
+            doc.setTextColor(50);
+            const splitNotes = doc.splitTextToSize(tripData.notes || "No notes for this adventure.", 170);
+            doc.text(splitNotes, 20, nextY + 10);
+
+            addFooter(doc, pageCount++);
+        };
+
+        // Export current trip
+        addTripToPDF(state, true);
+
+        // Export history
+        if (state.history && state.history.length > 0) {
+            state.history.forEach((oldTrip) => {
+                doc.addPage();
+                addTripToPDF(oldTrip, false);
+            });
+        }
+
+        doc.save(`PennyTracker_Full_Journal_${new Date().toISOString().split('T')[0]}.pdf`);
+    }
+
+    window.onload = init;
+</script>
+
+</body>
+</html>
